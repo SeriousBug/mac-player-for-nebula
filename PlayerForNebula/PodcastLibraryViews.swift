@@ -5,18 +5,26 @@ struct PodcastEpisodeListView: View {
     let emptyMessage: String
     /// Changing this marks the loaded episodes as stale, so they are reloaded the next time the list appears.
     var version = 0
+    /// Episodes that leave the list, like the ones removed from saved episodes, leave the grid right away.
+    var isRemoved: (PodcastEpisode) -> Bool = { _ in false }
     let loadPage: PagedList<PodcastEpisode>.LoadPage
 
     @Environment(NebulaSession.self) private var session
     @State private var episodes = PagedList<PodcastEpisode>()
 
     var body: some View {
+        let shown = episodes.items.filter { !isRemoved($0) }
         PodcastEpisodeGrid(
-            episodes: episodes.items,
+            episodes: shown,
             onReachEnd: { Task { await episodes.loadMore(session: session) } },
             header: { EmptyView() },
             footer: {
-                PagedListFooter(list: episodes, errorTitle: "Couldn't load episodes", emptyMessage: emptyMessage)
+                PagedListFooter(
+                    list: episodes,
+                    errorTitle: "Couldn't load episodes",
+                    emptyMessage: emptyMessage,
+                    shownItems: shown
+                )
             }
         )
         .toolbar {

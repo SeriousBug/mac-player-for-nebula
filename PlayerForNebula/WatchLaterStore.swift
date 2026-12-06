@@ -37,13 +37,18 @@ final class WatchLaterStore {
     }
 
     func setInWatchLater(_ inWatchLater: Bool, episodeID: String, session: NebulaSession) async {
+        let previous = states[episodeID]
+        // Views showing the episode follow the state, so the removal shows before the request finishes.
+        states[episodeID] = inWatchLater
         updatingIDs.insert(episodeID)
         defer { updatingIDs.remove(episodeID) }
         do {
             try await session.withToken { try await NebulaAPI.setInWatchLater(inWatchLater, episodeID: episodeID, token: $0) }
-            states[episodeID] = inWatchLater
             version += 1
         } catch {
+            states[episodeID] = previous
+            // An unknown state is fetched again the next time the episode is shown.
+            if previous == nil { requestedIDs.remove(episodeID) }
             logger.error("Updating watch later failed: \(error, privacy: .public)")
         }
     }

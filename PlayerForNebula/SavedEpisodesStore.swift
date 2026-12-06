@@ -37,13 +37,18 @@ final class SavedEpisodesStore {
     }
 
     func setSaved(_ saved: Bool, episodeID: String, session: NebulaSession) async {
+        let previous = states[episodeID]
+        // Views showing the episode follow the state, so the removal shows before the request finishes.
+        states[episodeID] = saved
         updatingIDs.insert(episodeID)
         defer { updatingIDs.remove(episodeID) }
         do {
             try await session.withToken { try await NebulaAPI.setSaved(saved, episodeID: episodeID, token: $0) }
-            states[episodeID] = saved
             version += 1
         } catch {
+            states[episodeID] = previous
+            // An unknown state is fetched again the next time the episode is shown.
+            if previous == nil { requestedIDs.remove(episodeID) }
             logger.error("Updating saved episode failed: \(error, privacy: .public)")
         }
     }

@@ -10,17 +10,20 @@ struct EpisodeListView: View {
     let emptyMessage: String
     /// Changing this marks the loaded videos as stale, so they are reloaded the next time the list appears.
     var version = 0
+    /// Videos that leave the list, like the ones removed from watch later, leave the grid right away.
+    var isRemoved: (VideoEpisode) -> Bool = { _ in false }
     let loadPage: LoadPage
 
     @Environment(NebulaSession.self) private var session
     @State private var model = EpisodeListModel()
 
     var body: some View {
+        let episodes = model.episodes.filter { !isRemoved($0) }
         VideoGrid(
-            episodes: model.episodes,
+            episodes: episodes,
             onReachEnd: { Task { await model.loadMore(loadPage, session: session) } },
             header: { EmptyView() },
-            footer: { footer }
+            footer: { footer(isEmpty: episodes.isEmpty) }
         )
         .toolbar {
             Button("Refresh", systemImage: "arrow.clockwise") {
@@ -34,7 +37,7 @@ struct EpisodeListView: View {
         }
     }
 
-    @ViewBuilder private var footer: some View {
+    @ViewBuilder private func footer(isEmpty: Bool) -> some View {
         if model.isLoading {
             ProgressView()
                 .frame(maxWidth: .infinity)
@@ -44,7 +47,7 @@ struct EpisodeListView: View {
                 Button("Try Again") { Task { await model.loadMore(loadPage, session: session) } }
             }
             .frame(maxWidth: .infinity)
-        } else if model.episodes.isEmpty {
+        } else if isEmpty {
             Text(emptyMessage)
                 .foregroundStyle(.secondary)
                 .frame(maxWidth: .infinity)

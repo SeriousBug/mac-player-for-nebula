@@ -114,6 +114,7 @@ private struct LibraryView: View {
                         EpisodeListView(
                             emptyMessage: "No videos saved to watch later",
                             version: watchLaterStore.version,
+                            isRemoved: { watchLaterStore.isInWatchLater($0.id) == false },
                             loadPage: NebulaAPI.watchLater
                         )
                             .libraryDestinations()
@@ -147,6 +148,7 @@ private struct LibraryView: View {
                         PodcastEpisodeListView(
                             emptyMessage: "No saved episodes",
                             version: savedEpisodesStore.version,
+                            isRemoved: { savedEpisodesStore.isSaved($0.id) == false },
                             loadPage: NebulaAPI.savedEpisodes
                         )
                             .libraryDestinations()

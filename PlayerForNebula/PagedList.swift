@@ -83,6 +83,8 @@ struct PagedListFooter<Item: Identifiable & Decodable & Sendable>: View {
     let list: PagedList<Item>
     let errorTitle: String
     let emptyMessage: String
+    /// The items the grid shows, when it leaves some of `list.items` out, so the empty message still appears.
+    var shownItems: [Item]? = nil
 
     @Environment(NebulaSession.self) private var session
 
@@ -95,7 +97,7 @@ struct PagedListFooter<Item: Identifiable & Decodable & Sendable>: View {
                     Text("\(errorTitle): \(error.localizedDescription)")
                     Button("Try Again") { Task { await list.loadMore(session: session) } }
                 }
-            } else if list.items.isEmpty {
+            } else if (shownItems ?? list.items).isEmpty {
                 Text(emptyMessage)
                     .foregroundStyle(.secondary)
             }
