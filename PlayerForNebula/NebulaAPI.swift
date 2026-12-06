@@ -16,19 +16,15 @@ enum NebulaAPI {
         return try await JSONDecoder().decode(Response.self, from: send(request)).token
     }
 
-    /// Returns the decoded episodes along with the raw response body.
-    static func latestFollowedEpisodes(token: String) async throws -> ([VideoEpisode], Data) {
-        struct Response: Decodable { let results: [VideoEpisode] }
-        var components = URLComponents(string: "https://content.api.nebula.app/video_episodes/")!
-        components.queryItems = [
-            URLQueryItem(name: "following", value: "true"),
-            URLQueryItem(name: "ordering", value: "-published_at"),
-            URLQueryItem(name: "page_size", value: "24"),
-        ]
-        var request = URLRequest(url: components.url!)
-        request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
-        let data = try await send(request)
-        return (try decoder.decode(Response.self, from: data).results, data)
+    /// Videos from the channels the user follows, most recently published first.
+    /// Pass `page.next` from the previous result as `pageURL` to load the following page.
+    static func latestFollowedEpisodes(pageURL: URL? = nil, token: String) async throws -> EpisodePage {
+        try await page(pageURL ?? listURL(
+            "video_episodes/",
+            category: nil,
+            ordering: DateOrdering.newest.rawValue,
+            extra: [URLQueryItem(name: "following", value: "true")]
+        ), token: token)
     }
 
     static func channel(slug: String, token: String) async throws -> Channel {
@@ -675,26 +671,4 @@ struct PodcastEpisode: Decodable, Identifiable, Hashable {
         case publishedAt = "published_at"
         case audioURL = "episode_url"
     }
-}
-
-/// Describes the shape of a JSON value, keeping one example per array, for logging.
-func jsonStructure(_ data: Data) -> String {
-    func describe(_ value: Any, _ indent: String) -> String {
-        switch value {
-        case let dict as [String: Any]:
-            let fields = dict.keys.sorted().map { "\(indent)  \($0): \(describe(dict[$0]!, indent + "  "))" }
-            return "{\n" + fields.joined(separator: "\n") + "\n\(indent)}"
-        case let array as [Any]:
-            guard let first = array.first else { return "[]" }
-            return "[\(array.count)× " + describe(first, indent) + "]"
-        case is NSNull:
-            return "null"
-        case let number as NSNumber:
-            return CFGetTypeID(number) == CFBooleanGetTypeID() ? "bool" : "number"
-        default:
-            return "string"
-        }
-    }
-    guard let object = try? JSONSerialization.jsonObject(with: data) else { return "<invalid JSON>" }
-    return describe(object, "")
 }

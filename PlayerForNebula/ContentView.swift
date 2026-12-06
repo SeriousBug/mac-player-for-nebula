@@ -219,42 +219,32 @@ private extension View {
 }
 
 private struct LatestVideosView: View {
-    enum Phase {
-        case loading
-        case loaded([VideoEpisode])
-        case failed(String)
-    }
-
     @Environment(NebulaSession.self) private var session
-    @State private var phase = Phase.loading
+    @State private var list = PagedList<VideoEpisode>()
 
     var body: some View {
-        switch phase {
-        case .loading:
-            ProgressView()
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
-                .task { await loadEpisodes() }
-        case .loaded(let episodes):
-            VideoGrid(episodes: episodes)
-        case .failed(let message):
-            VStack {
-                Text(message)
-                Button("Try Again") { phase = .loading }
+        VideoGrid(
+            episodes: list.items,
+            onReachEnd: { Task { await list.loadMore(session: session) } },
+            header: { EmptyView() },
+            footer: {
+                PagedListFooter(
+                    list: list,
+                    errorTitle: "Couldn't load videos",
+                    emptyMessage: "No videos from channels you follow"
+                )
             }
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
+        )
+        .toolbar {
+            Button("Refresh", systemImage: "arrow.clockwise") {
+                Task { await list.reload(session: session) }
+            }
+            .keyboardShortcut("r")
         }
-    }
-
-    private func loadEpisodes() async {
-        do {
-            let (episodes, raw) = try await session.withToken(NebulaAPI.latestFollowedEpisodes)
-            logger.info("video_episodes response structure:\n\(jsonStructure(raw), privacy: .public)")
-            phase = .loaded(episodes)
-        } catch NebulaSession.Error.signedOut {
-            return
-        } catch {
-            logger.error("Loading episodes failed: \(error, privacy: .public)")
-            phase = .failed("Couldn't load videos: \(error.localizedDescription)")
+        .task {
+            await list.load("followed", session: session) { pageURL, token in
+                try await NebulaAPI.latestFollowedEpisodes(pageURL: pageURL, token: token)
+            }
         }
     }
 }
