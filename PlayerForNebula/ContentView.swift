@@ -18,6 +18,20 @@ struct ContentView: View {
             }
         }
         .frame(minWidth: 800, minHeight: 500)
+        .background(MainWindowReader())
+    }
+}
+
+/// Keeps track of the window the library lives in, so key handling ignores other windows like Settings.
+private struct MainWindowReader: NSViewRepresentable {
+    func makeNSView(context: Context) -> NSView { WindowTracking() }
+    func updateNSView(_ nsView: NSView, context: Context) {}
+
+    private final class WindowTracking: NSView {
+        override func viewDidMoveToWindow() {
+            super.viewDidMoveToWindow()
+            MainWindow.current = window
+        }
     }
 }
 
@@ -91,73 +105,64 @@ private struct LibraryView: View {
             }
         }) {
             tab(.explore) {
-                NavigationStack {
+                LibraryStack {
                     ExploreView()
-                        .libraryDestinations()
                 }
             }
             TabSection("Videos") {
                 tab(.latestVideos) {
-                    NavigationStack {
+                    LibraryStack {
                         LatestVideosView()
-                            .libraryDestinations()
                     }
                 }
                 tab(.followedChannels) {
-                    NavigationStack {
+                    LibraryStack {
                         FollowedChannelsView()
-                            .libraryDestinations()
                     }
                 }
                 tab(.watchLater) {
-                    NavigationStack {
+                    LibraryStack {
                         EpisodeListView(
                             emptyMessage: "No videos saved to watch later",
                             version: watchLaterStore.version,
                             isRemoved: { watchLaterStore.isInWatchLater($0.id) == false },
                             loadPage: NebulaAPI.watchLater
                         )
-                            .libraryDestinations()
                     }
                 }
                 tab(.watchHistory) {
-                    NavigationStack {
+                    LibraryStack {
                         EpisodeListView(emptyMessage: "No watched videos yet", loadPage: NebulaAPI.watchHistory)
-                            .libraryDestinations()
                     }
                 }
             }
             TabSection("Podcasts") {
                 tab(.latestEpisodes) {
-                    NavigationStack {
+                    LibraryStack {
                         PodcastEpisodeListView(
                             emptyMessage: "No episodes from podcasts you follow",
                             loadPage: NebulaAPI.latestFollowedPodcastEpisodes
                         )
-                            .libraryDestinations()
                     }
                 }
                 tab(.followedPodcasts) {
-                    NavigationStack {
+                    LibraryStack {
                         FollowedPodcastsView()
-                            .libraryDestinations()
                     }
                 }
                 tab(.savedEpisodes) {
-                    NavigationStack {
+                    LibraryStack {
                         PodcastEpisodeListView(
                             emptyMessage: "No saved episodes",
                             version: savedEpisodesStore.version,
                             isRemoved: { savedEpisodesStore.isSaved($0.id) == false },
                             loadPage: NebulaAPI.savedEpisodes
                         )
-                            .libraryDestinations()
                     }
                 }
                 tab(.listenHistory) {
-                    NavigationStack {
+                    LibraryStack {
                         PodcastEpisodeListView(emptyMessage: "No episodes listened to yet", loadPage: NebulaAPI.listenHistory)
-                            .libraryDestinations()
                     }
                 }
             }
@@ -166,10 +171,38 @@ private struct LibraryView: View {
         }
         .tabViewStyle(.sidebarAdaptable)
         .background(SidebarStaysOpenOnResize())
+        .handlesKeys(scope: .global) { chord in
+            guard chord.control, chord.key == KeyChord.Key.named("tab") else { return false }
+            step(by: chord.shift ? -1 : 1)
+            return true
+        }
+    }
+
+    /// Steps through the tabs that stay in the app, wrapping at both ends.
+    private func step(by offset: Int) {
+        let tabs = LibraryTab.allCases.filter { $0.externalURL == nil }
+        guard let index = tabs.firstIndex(of: selectedTab ?? startupTab) else { return }
+        selectedTab = tabs[(index + offset + tabs.count) % tabs.count]
     }
 
     private func tab(_ tab: LibraryTab, @ViewBuilder content: () -> some View) -> some TabContent<LibraryTab> {
         Tab(tab.title, systemImage: tab.systemImage, value: tab, content: content)
+    }
+}
+
+/// A tab's navigation stack, with the destinations every library screen shares. The path is kept here
+/// so the keyboard can open the selected card the same way a click does.
+private struct LibraryStack<Content: View>: View {
+    @ViewBuilder var content: Content
+
+    @State private var path = NavigationPath()
+
+    var body: some View {
+        NavigationStack(path: $path) {
+            content
+                .environment(\.navigate, NavigateAction { path.append($0) })
+                .libraryDestinations()
+        }
     }
 }
 
@@ -204,16 +237,20 @@ private extension View {
         navigationDestination(for: VideoEpisode.self) { episode in
             PlayerView(episode: episode)
                 .navigationTitle(episode.title)
+                .environment(\.dismissesOnEscape, true)
         }
         .navigationDestination(for: ChannelRoute.self) { route in
             ChannelView(slug: route.slug)
+                .environment(\.dismissesOnEscape, true)
         }
         .navigationDestination(for: PodcastRoute.self) { route in
             PodcastView(slug: route.slug)
+                .environment(\.dismissesOnEscape, true)
         }
         .navigationDestination(for: PodcastEpisode.self) { episode in
             PodcastPlayerView(episode: episode)
                 .navigationTitle(episode.title)
+                .environment(\.dismissesOnEscape, true)
         }
     }
 }

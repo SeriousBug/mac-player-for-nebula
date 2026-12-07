@@ -16,6 +16,7 @@ struct FollowedChannelsView: View {
             maxCardWidth: 320,
             maxColumns: 6,
             onReachEnd: { Task { await model.loadMore(session: session) } },
+            openValue: { ChannelRoute(slug: $0.slug) },
             card: { channel in
                 // Unfollowed channels stay in the list so an accidental unfollow can be undone.
                 ChannelCard(channel: channel, followFallback: true) {
@@ -26,6 +27,10 @@ struct FollowedChannelsView: View {
             footer: { footer }
         )
         .toolbar {
+            Button("Refresh", systemImage: "arrow.clockwise") {
+                Task { await model.reload(ordering: ordering, version: followStore.version, session: session) }
+            }
+            .keyboardShortcut("r")
             SortPicker(selection: $ordering)
         }
         .onAppear(perform: reloadIfStale)

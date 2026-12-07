@@ -29,6 +29,12 @@ struct ChannelView: View {
             }
         }
         .navigationTitle(model.channel?.title ?? "")
+        .toolbar {
+            Button("Refresh", systemImage: "arrow.clockwise") {
+                Task { await model.reload(session: session) }
+            }
+            .keyboardShortcut("r")
+        }
         .task { await model.load(slug: slug, session: session) }
     }
 
@@ -152,6 +158,16 @@ private final class ChannelModel {
             logger.error("Loading channel \(slug, privacy: .public) failed: \(error, privacy: .public)")
             errorMessage = "Couldn't load channel: \(error.localizedDescription)"
         }
+    }
+
+    func reload(session: NebulaSession) async {
+        generation += 1
+        episodes = []
+        nextPage = nil
+        hasMore = true
+        isLoadingEpisodes = false
+        episodesErrorMessage = nil
+        await loadMore(session: session)
     }
 
     func loadMore(session: NebulaSession) async {

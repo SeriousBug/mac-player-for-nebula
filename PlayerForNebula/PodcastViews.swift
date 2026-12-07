@@ -115,6 +115,7 @@ struct PodcastEpisodeGrid<Header: View, Footer: View>: View {
             maxCardWidth: 480,
             maxColumns: 4,
             onReachEnd: onReachEnd,
+            openValue: { $0 },
             card: { PodcastEpisodeRow(episode: $0, showsChannel: showsChannel) },
             header: { header },
             footer: { footer }
@@ -157,7 +158,13 @@ struct PodcastView: View {
                         )
                     }
                 )
-                .toolbar { SortPicker(selection: $ordering) }
+                .toolbar {
+                    Button("Refresh", systemImage: "arrow.clockwise") {
+                        Task { await episodes.reload(session: session) }
+                    }
+                    .keyboardShortcut("r")
+                    SortPicker(selection: $ordering)
+                }
                 .task(id: Query(ordering: ordering, unplayedOnly: unplayedOnly)) {
                     await episodes.load(Query(ordering: ordering, unplayedOnly: unplayedOnly), session: session) {
                         [ordering, unplayedOnly] pageURL, token in

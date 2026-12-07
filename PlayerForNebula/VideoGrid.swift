@@ -14,6 +14,7 @@ struct VideoGrid<Header: View, Footer: View>: View {
 
     @Environment(NebulaSession.self) private var session
     @Environment(WatchLaterStore.self) private var watchLaterStore
+    @Environment(WatchedStore.self) private var watchedStore
 
     var body: some View {
         CardGrid(
@@ -22,12 +23,20 @@ struct VideoGrid<Header: View, Footer: View>: View {
             maxCardWidth: 480,
             maxColumns: 3,
             onReachEnd: onReachEnd,
+            openValue: { $0 },
+            onToggleWatchLater: { episode in
+                let inWatchLater = watchLaterStore.isInWatchLater(episode.id) ?? false
+                Task { await watchLaterStore.setInWatchLater(!inWatchLater, episodeID: episode.id, session: session) }
+            },
             card: { VideoCard(episode: $0, showsChannel: showsChannel) },
             header: { header },
             footer: { footer }
         )
         .task(id: episodes.map(\.id)) {
             await watchLaterStore.loadStates(for: episodes.map(\.id), session: session)
+        }
+        .task(id: episodes.map(\.id)) {
+            await watchedStore.loadStates(for: episodes.map(\.id), session: session)
         }
     }
 }
@@ -39,39 +48,119 @@ struct CardGrid<Item: Identifiable, Card: View, Header: View, Footer: View>: Vie
     let maxColumns: Int
     /// Called when the last item scrolls into view.
     var onReachEnd: (() -> Void)?
+    /// The navigation value of an item, so Return can open the selected one.
+    let openValue: (Item) -> any Hashable
+    /// Toggles the watch later state of the selected item, on the grids that show videos.
+    var onToggleWatchLater: ((Item) -> Void)?
     @ViewBuilder var card: (Item) -> Card
     @ViewBuilder var header: Header
     @ViewBuilder var footer: Footer
 
     private let spacing: CGFloat = 20
 
+    @Environment(ShortcutStore.self) private var shortcuts
+    @Environment(\.dismiss) private var dismiss
+    @Environment(\.dismissesOnEscape) private var dismissesOnEscape
+    @Environment(\.navigate) private var navigate
+
     @State private var columnCount = 1
+    @State private var selectedID: Item.ID?
 
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 28) {
-                header
-                LazyVGrid(
-                    columns: Array(repeating: GridItem(.flexible(), spacing: spacing, alignment: .top), count: columnCount),
-                    spacing: 28
-                ) {
-                    ForEach(items) { item in
-                        card(item)
-                            .onAppear {
-                                if item.id == items.last?.id { onReachEnd?() }
-                            }
+        ScrollViewReader { proxy in
+            ScrollView {
+                VStack(alignment: .leading, spacing: 28) {
+                    header
+                    LazyVGrid(
+                        columns: Array(repeating: GridItem(.flexible(), spacing: spacing, alignment: .top), count: columnCount),
+                        spacing: 28
+                    ) {
+                        ForEach(items) { item in
+                            card(item)
+                                .overlay(alignment: .top) {
+                                    SelectionBorder(isSelected: item.id == selectedID)
+                                }
+                                .id(item.id)
+                                .onAppear {
+                                    if item.id == items.last?.id { onReachEnd?() }
+                                }
+                        }
                     }
+                    footer
                 }
-                footer
+                .frame(maxWidth: CGFloat(maxColumns) * maxCardWidth + CGFloat(maxColumns - 1) * spacing)
+                .padding(spacing)
+                .frame(maxWidth: .infinity)
             }
-            .frame(maxWidth: CGFloat(maxColumns) * maxCardWidth + CGFloat(maxColumns - 1) * spacing)
-            .padding(spacing)
-            .frame(maxWidth: .infinity)
+            .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width in
+                let fitting = Int((width - spacing) / (minCardWidth + spacing))
+                columnCount = min(maxColumns, max(1, fitting))
+            }
+            .handlesKeys { chord in
+                handleKey(chord, proxy: proxy)
+            }
+            .onChange(of: items.map(\.id)) { _, ids in
+                guard let selection = selectedID, !ids.contains(selection) else { return }
+                selectedID = nil
+            }
         }
-        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width in
-            let fitting = Int((width - spacing) / (minCardWidth + spacing))
-            columnCount = min(maxColumns, max(1, fitting))
+    }
+
+    private func handleKey(_ chord: KeyChord, proxy: ScrollViewProxy) -> Bool {
+        if chord == KeyChord(key: .escape) {
+            if dismissesOnEscape {
+                dismiss()
+                return true
+            }
+            guard selectedID != nil else { return false }
+            selectedID = nil
+            return true
         }
+
+        guard let action = shortcuts.action(for: chord) else { return false }
+        switch action {
+        case .moveLeft: moveSelection(by: -1, proxy: proxy)
+        case .moveRight: moveSelection(by: 1, proxy: proxy)
+        case .moveDown: moveSelection(by: columnCount, proxy: proxy)
+        case .moveUp: moveSelection(by: -columnCount, proxy: proxy)
+        case .openSelected:
+            guard let selected = items.first(where: { $0.id == selectedID }) else { return false }
+            navigate(openValue(selected))
+        case .toggleWatchLater:
+            guard let selected = items.first(where: { $0.id == selectedID }), let onToggleWatchLater else { return false }
+            onToggleWatchLater(selected)
+        default:
+            return false
+        }
+        return true
+    }
+
+    private func moveSelection(by offset: Int, proxy: ScrollViewProxy) {
+        guard !items.isEmpty else { return }
+        guard let current = items.firstIndex(where: { $0.id == selectedID }) else {
+            select(items[0].id, proxy: proxy)
+            return
+        }
+        select(items[min(max(current + offset, 0), items.count - 1)].id, proxy: proxy)
+    }
+
+    private func select(_ id: Item.ID, proxy: ScrollViewProxy) {
+        selectedID = id
+        proxy.scrollTo(id)
+    }
+}
+
+/// An accent outline around the card the grid keys act on. It sits outside the card so it doesn't
+/// cover the thumbnail's badges.
+private struct SelectionBorder: View {
+    let isSelected: Bool
+
+    var body: some View {
+        RoundedRectangle(cornerRadius: 12, style: .continuous)
+            .strokeBorder(Color.accentColor, lineWidth: 3)
+            .padding(-4)
+            .opacity(isSelected ? 1 : 0)
+            .allowsHitTesting(false)
     }
 }
 
@@ -84,6 +173,13 @@ extension VideoGrid where Header == EmptyView, Footer == EmptyView {
 private struct VideoCard: View {
     let episode: VideoEpisode
     let showsChannel: Bool
+
+    @Environment(WatchLaterStore.self) private var watchLaterStore
+    @Environment(WatchedStore.self) private var watchedStore
+
+    private var isWatched: Bool {
+        watchedStore.isWatched(episodeID: episode.id, duration: episode.duration)
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
@@ -139,6 +235,26 @@ private struct VideoCard: View {
                     EmptyView()
                 }
             }
+            .overlay {
+                if isWatched {
+                    Color.black.opacity(0.4)
+                }
+            }
+            .overlay(alignment: .topLeading) {
+                if watchLaterStore.isInWatchLater(episode.id) == true {
+                    ThumbnailBadge(systemImage: "bookmark.fill")
+                }
+            }
+            .overlay(alignment: .topTrailing) {
+                if isWatched {
+                    ThumbnailBadge(systemImage: "checkmark")
+                }
+            }
+            .overlay(alignment: .bottom) {
+                if let fraction = watchedStore.progressFraction(episodeID: episode.id, duration: episode.duration) {
+                    ProgressBar(fraction: fraction)
+                }
+            }
             .overlay(alignment: .bottomTrailing) {
                 HStack(spacing: 3) {
                     if let exclusivity = episode.exclusivity {
@@ -155,5 +271,36 @@ private struct VideoCard: View {
                 .padding(6)
             }
             .clipShape(.rect(cornerRadius: 8))
+    }
+}
+
+private struct ProgressBar: View {
+    let fraction: Double
+
+    var body: some View {
+        GeometryReader { geometry in
+            HStack(spacing: 0) {
+                Rectangle()
+                    .fill(Color.accentColor)
+                    .frame(width: geometry.size.width * fraction)
+                Rectangle()
+                    .fill(.black.opacity(0.5))
+            }
+        }
+        .frame(height: 3)
+    }
+}
+
+/// A small dark circle for the state icons on a thumbnail.
+private struct ThumbnailBadge: View {
+    let systemImage: String
+
+    var body: some View {
+        SwiftUI.Image(systemName: systemImage)
+            .font(.caption.weight(.bold))
+            .foregroundStyle(.white)
+            .padding(5)
+            .background(.black.opacity(0.7), in: .circle)
+            .padding(6)
     }
 }

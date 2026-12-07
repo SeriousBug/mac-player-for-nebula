@@ -59,13 +59,20 @@ struct FollowedPodcastsView: View {
             maxCardWidth: 240,
             maxColumns: 8,
             onReachEnd: { Task { await podcasts.loadMore(session: session) } },
+            openValue: { PodcastRoute(slug: $0.slug) },
             card: { PodcastCard(podcast: $0) },
             header: { EmptyView() },
             footer: {
                 PagedListFooter(list: podcasts, errorTitle: "Couldn't load podcasts", emptyMessage: "You don't follow any podcasts yet")
             }
         )
-        .toolbar { SortPicker(selection: $ordering) }
+        .toolbar {
+            Button("Refresh", systemImage: "arrow.clockwise") {
+                Task { await podcasts.reload(session: session) }
+            }
+            .keyboardShortcut("r")
+            SortPicker(selection: $ordering)
+        }
         .task(id: query) {
             await podcasts.load(query, session: session) { pageURL, token in
                 try await NebulaAPI.followedPodcasts(ordering: query.ordering, pageURL: pageURL, token: token)

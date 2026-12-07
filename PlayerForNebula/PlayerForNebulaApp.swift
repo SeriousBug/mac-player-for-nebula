@@ -6,7 +6,10 @@ struct PlayerForNebulaApp: App {
     @State private var exclusivityIcons = ExclusivityIcons()
     @State private var followStore = FollowStore()
     @State private var watchLaterStore = WatchLaterStore()
+    @State private var watchedStore = WatchedStore()
     @State private var savedEpisodesStore = SavedEpisodesStore()
+    @State private var shortcutStore = ShortcutStore()
+    @State private var keyRouter = KeyRouter()
     @State private var updateChecker = UpdateChecker()
 
     var body: some Scene {
@@ -15,7 +18,10 @@ struct PlayerForNebulaApp: App {
                 .environment(session)
                 .environment(followStore)
                 .environment(watchLaterStore)
+                .environment(watchedStore)
                 .environment(savedEpisodesStore)
+                .environment(shortcutStore)
+                .environment(keyRouter)
                 .environment(exclusivityIcons)
                 .task { await exclusivityIcons.load() }
                 .task { await updateChecker.runAutomaticChecks() }
@@ -36,6 +42,7 @@ struct PlayerForNebulaApp: App {
         }
         Settings {
             SettingsView()
+                .environment(shortcutStore)
         }
     }
 }

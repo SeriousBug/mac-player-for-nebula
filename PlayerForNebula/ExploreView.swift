@@ -142,7 +142,13 @@ private struct ExploreVideosView: View {
                 )
             }
         )
-        .toolbar { SortPicker(selection: $ordering) }
+        .toolbar {
+            Button("Refresh", systemImage: "arrow.clockwise") {
+                Task { await list.reload(session: session) }
+            }
+            .keyboardShortcut("r")
+            SortPicker(selection: $ordering)
+        }
         .task(id: query) {
             await list.load(query, session: session) { pageURL, token in
                 try await NebulaAPI.videoEpisodes(
@@ -178,11 +184,18 @@ private struct ExploreChannelsView: View {
             maxCardWidth: 320,
             maxColumns: 6,
             onReachEnd: { Task { await list.loadMore(session: session) } },
+            openValue: { ChannelRoute(slug: $0.slug) },
             card: { ChannelCard(channel: $0) },
             header: { EmptyView() },
             footer: { PagedListFooter(list: list, errorTitle: "Couldn't load channels", emptyMessage: "No channels") }
         )
-        .toolbar { SortPicker(selection: $ordering) }
+        .toolbar {
+            Button("Refresh", systemImage: "arrow.clockwise") {
+                Task { await list.reload(session: session) }
+            }
+            .keyboardShortcut("r")
+            SortPicker(selection: $ordering)
+        }
         .task(id: query) {
             await list.load(query, session: session) { pageURL, token in
                 try await NebulaAPI.videoChannels(category: query.category, ordering: query.ordering, pageURL: pageURL, token: token)
@@ -214,11 +227,18 @@ private struct ExplorePodcastsView: View {
             maxCardWidth: 240,
             maxColumns: 8,
             onReachEnd: { Task { await list.loadMore(session: session) } },
+            openValue: { PodcastRoute(slug: $0.slug) },
             card: { PodcastCard(podcast: $0) },
             header: { EmptyView() },
             footer: { PagedListFooter(list: list, errorTitle: "Couldn't load podcasts", emptyMessage: "No podcasts") }
         )
-        .toolbar { SortPicker(selection: $ordering) }
+        .toolbar {
+            Button("Refresh", systemImage: "arrow.clockwise") {
+                Task { await list.reload(session: session) }
+            }
+            .keyboardShortcut("r")
+            SortPicker(selection: $ordering)
+        }
         .task(id: query) {
             await list.load(query, session: session) { pageURL, token in
                 try await NebulaAPI.podcastChannels(category: query.category, ordering: query.ordering, pageURL: pageURL, token: token)
@@ -257,7 +277,13 @@ private struct ExplorePodcastEpisodesView: View {
                 )
             }
         )
-        .toolbar { SortPicker(selection: $ordering) }
+        .toolbar {
+            Button("Refresh", systemImage: "arrow.clockwise") {
+                Task { await list.reload(session: session) }
+            }
+            .keyboardShortcut("r")
+            SortPicker(selection: $ordering)
+        }
         .task(id: query) {
             await list.load(query, session: session) { pageURL, token in
                 try await NebulaAPI.podcastEpisodes(

@@ -351,6 +351,24 @@ enum NebulaAPI {
         return response.results.first { $0.id == episodeID }?.progress
     }
 
+    /// Returns how far the user got in each episode, keyed by episode ID.
+    static func playbackStates(episodeIDs: [String], token: String) async throws -> [String: Progress] {
+        struct Engagement: Decodable { let id: String; let progress: Progress? }
+        struct Response: Decodable { let results: [Engagement] }
+        var components = URLComponents(string: "https://content.api.nebula.app/video_episodes/engagement/")!
+        components.queryItems = [
+            URLQueryItem(name: "ids", value: episodeIDs.joined(separator: ",")),
+            URLQueryItem(name: "page_size", value: String(episodeIDs.count)),
+        ]
+        var request = URLRequest(url: components.url!)
+        request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
+        let response = try await decoder.decode(Response.self, from: send(request))
+        return Dictionary(
+            response.results.compactMap { result in result.progress.map { (result.id, $0) } },
+            uniquingKeysWith: { first, _ in first }
+        )
+    }
+
     /// Returns whether each episode is in the watch later list, keyed by episode ID.
     static func watchLaterStates(episodeIDs: [String], token: String) async throws -> [String: Bool] {
         struct Engagement: Decodable {

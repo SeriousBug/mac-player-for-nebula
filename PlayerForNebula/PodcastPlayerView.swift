@@ -37,6 +37,7 @@ struct PodcastPlayerView: View {
             .padding(24)
             .frame(maxWidth: .infinity)
         }
+        .playbackKeys(player: model.player, supportsVideoControls: false)
         .toolbar {
             SaveEpisodeButton(episodeID: episode.id)
         }

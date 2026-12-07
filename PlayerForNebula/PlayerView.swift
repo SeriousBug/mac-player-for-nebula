@@ -9,6 +9,7 @@ struct PlayerView: View {
 
     @Environment(NebulaSession.self) private var session
     @Environment(WatchLaterStore.self) private var watchLaterStore
+    @Environment(WatchedStore.self) private var watchedStore
     @State private var model = PlayerModel()
 
     var body: some View {
@@ -21,11 +22,12 @@ struct PlayerView: View {
                 ProgressView()
             }
         }
+        .playbackKeys(player: model.player)
         .toolbar {
             WatchLaterButton(episodeID: episode.id)
         }
         .task { await watchLaterStore.loadStates(for: [episode.id], session: session) }
-        .task { await model.play(episode: episode, session: session) }
+        .task { await model.play(episode: episode, session: session, watched: watchedStore) }
         .onDisappear { model.stop() }
     }
 }
@@ -60,14 +62,16 @@ private final class PlayerModel {
     private(set) var errorMessage: String?
 
     private var episode: VideoEpisode?
+    private var watched: WatchedStore?
     private var session: NebulaSession?
     private var lastReload = Date.distantPast
     private var progressTracker: ProgressTracker?
 
-    func play(episode: VideoEpisode, session: NebulaSession) async {
+    func play(episode: VideoEpisode, session: NebulaSession, watched: WatchedStore) async {
         guard self.episode == nil else { return }
         self.episode = episode
         self.session = session
+        self.watched = watched
         async let item = makeItem()
         async let progress = loadProgress()
         guard let item = await item else { return }
@@ -81,13 +85,33 @@ private final class PlayerModel {
         progressTracker = ProgressTracker(player: player, savedSeconds: resumeSeconds) { seconds in
             try await session.withToken { try await NebulaAPI.saveProgress(episodeID: episode.id, seconds: seconds, token: $0) }
         }
-        await watchForAuthErrors()
+        async let end: Void = watchForEnd()
+        async let auth: Void = watchForAuthErrors()
+        _ = await (end, auth)
     }
 
     func stop() {
+        recordProgress()
         player.pause()
         progressTracker?.stop()
         progressTracker = nil
+    }
+
+    /// The video's badge follows the position the player already knows, without waiting for a fetch.
+    private func recordProgress() {
+        guard let episode, let watched, player.currentItem?.status == .readyToPlay else { return }
+        watched.record(
+            seconds: Int(player.currentTime().seconds.rounded(.down)),
+            episodeID: episode.id,
+            duration: episode.duration
+        )
+    }
+
+    private func watchForEnd() async {
+        for await notification in NotificationCenter.default.notifications(named: AVPlayerItem.didPlayToEndTimeNotification) {
+            guard let item = notification.object as? AVPlayerItem, item === player.currentItem else { continue }
+            recordProgress()
+        }
     }
 
     private func loadProgress() async -> Progress? {
