@@ -117,7 +117,7 @@ struct CardGrid<Item: Identifiable, Card: View, Header: View, Footer: View>: Vie
             return true
         }
 
-        guard let action = shortcuts.action(for: chord) else { return false }
+        guard let action = shortcuts.action(for: chord, in: .lists) else { return false }
         switch action {
         case .moveLeft: moveSelection(by: -1, proxy: proxy)
         case .moveRight: moveSelection(by: 1, proxy: proxy)

@@ -1,8 +1,5 @@
 import AppKit
-import OSLog
 import SwiftUI
-
-private let logger = Logger(subsystem: "dev.bgenc.player-for-nebula", category: "Keys")
 
 /// Which screens a key press reaches. Every screen that takes keys registers one handler, and only
 /// the one on top handles a press, so a video over a grid takes the keys away from the grid.
@@ -53,7 +50,7 @@ final class KeyRouter {
 
     private func handle(_ chord: KeyChord) -> Bool {
         // Other windows, like Settings, keep their own keys.
-        guard let window = MainWindow.current, NSApp.keyWindow === window else { return false }
+        guard let window = NSApp.keyWindow, MainWindow.isTracked(window) else { return false }
         // Text fields and the shortcut recorder take the keys typed into them.
         if window.firstResponder is NSTextView || window.firstResponder is ShortcutRecorderView { return false }
 
@@ -65,10 +62,19 @@ final class KeyRouter {
     }
 }
 
-/// The window the library lives in, so key handling ignores other windows like Settings.
+/// The windows the library lives in, so key handling ignores other windows like Settings.
 @MainActor
 enum MainWindow {
-    static weak var current: NSWindow?
+    private static let windows = NSHashTable<NSWindow>.weakObjects()
+
+    static func track(_ window: NSWindow?) {
+        guard let window else { return }
+        windows.add(window)
+    }
+
+    static func isTracked(_ window: NSWindow) -> Bool {
+        windows.contains(window)
+    }
 }
 
 /// Pushes a library route onto the tab's navigation stack, for opening an item from the keyboard.

@@ -269,14 +269,15 @@ final class ShortcutStore {
         bindings[action] ?? action.defaultChord
     }
 
-    /// The action a key press is bound to, if any.
-    func action(for chord: KeyChord) -> ShortcutAction? {
-        ShortcutAction.allCases.first { self.chord(for: $0) == chord }
+    /// The action of a group a key press is bound to, if any. The groups don't share screens, so
+    /// `h` can seek back in a player and move the selection in a grid at the same time.
+    func action(for chord: KeyChord, in group: ShortcutGroup) -> ShortcutAction? {
+        ShortcutAction.allCases.first { $0.group == group && self.chord(for: $0) == chord }
     }
 
     func set(_ chord: KeyChord?, for action: ShortcutAction) {
         if let chord {
-            for (other, binding) in bindings where other != action && binding == chord {
+            for (other, binding) in bindings where other.group == action.group && other != action && binding == chord {
                 bindings.updateValue(nil, forKey: other)
             }
             bindings[action] = chord

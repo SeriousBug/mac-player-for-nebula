@@ -1,8 +1,5 @@
 import AVKit
-import OSLog
 import SwiftUI
-
-private let logger = Logger(subsystem: "dev.bgenc.player-for-nebula", category: "PlaybackKeys")
 
 extension View {
     /// Playback shortcuts while the player is on screen, including Escape leaving the video.
@@ -28,7 +25,7 @@ private struct PlaybackKeys: ViewModifier {
                 guard registration == nil else { return }
                 registration = router.register { chord in
                     keys.handle(chord, player: player, shortcuts: shortcuts, video: supportsVideoControls) {
-                        if let window = MainWindow.current, window.styleMask.contains(.fullScreen) {
+                        if let window = NSApp.keyWindow, window.styleMask.contains(.fullScreen) {
                             window.toggleFullScreen(nil)
                         } else if dismissesOnEscape {
                             dismiss()
@@ -63,7 +60,7 @@ private final class PlaybackKeyState {
             return true
         }
         // Up and down also change the volume, like most video players do.
-        if let action = shortcuts.action(for: chord) ?? Self.volumeAlias(for: chord) {
+        if let action = shortcuts.action(for: chord, in: .playback) ?? Self.volumeAlias(for: chord) {
             return perform(action, player: player, video: video)
         }
         return false
@@ -98,7 +95,7 @@ private final class PlaybackKeyState {
             guard video, let item = player.currentItem else { return false }
             Task { await toggleSubtitles(of: item) }
         case .toggleFullScreen:
-            guard video, let window = MainWindow.current else { return false }
+            guard video, let window = NSApp.keyWindow, MainWindow.isTracked(window) else { return false }
             window.toggleFullScreen(nil)
         default:
             return false

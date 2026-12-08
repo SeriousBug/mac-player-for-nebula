@@ -30,7 +30,7 @@ private struct MainWindowReader: NSViewRepresentable {
     private final class WindowTracking: NSView {
         override func viewDidMoveToWindow() {
             super.viewDidMoveToWindow()
-            MainWindow.current = window
+            MainWindow.track(window)
         }
     }
 }
