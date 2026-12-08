@@ -24,10 +24,11 @@ struct VideoGrid<Header: View, Footer: View>: View {
             maxColumns: 3,
             onReachEnd: onReachEnd,
             openValue: { $0 },
-            onToggleWatchLater: { episode in
+            onToggle: { episode in
                 let inWatchLater = watchLaterStore.isInWatchLater(episode.id) ?? false
                 Task { await watchLaterStore.setInWatchLater(!inWatchLater, episodeID: episode.id, session: session) }
             },
+            scope: .videoGrid,
             card: { VideoCard(episode: $0, showsChannel: showsChannel) },
             header: { header },
             footer: { footer }
@@ -50,8 +51,9 @@ struct CardGrid<Item: Identifiable, Card: View, Header: View, Footer: View>: Vie
     var onReachEnd: (() -> Void)?
     /// The navigation value of an item, so Return can open the selected one.
     let openValue: (Item) -> any Hashable
-    /// Toggles the watch later state of the selected item, on the grids that show videos.
-    var onToggleWatchLater: ((Item) -> Void)?
+    /// Adds the selected item to watch later or to saved episodes, depending on `scope`.
+    var onToggle: ((Item) -> Void)?
+    let scope: ShortcutScope
     @ViewBuilder var card: (Item) -> Card
     @ViewBuilder var header: Header
     @ViewBuilder var footer: Footer
@@ -117,7 +119,7 @@ struct CardGrid<Item: Identifiable, Card: View, Header: View, Footer: View>: Vie
             return true
         }
 
-        guard let action = shortcuts.action(for: chord, in: .lists) else { return false }
+        guard let action = shortcuts.action(for: chord, on: scope) else { return false }
         switch action {
         case .moveLeft: moveSelection(by: -1, proxy: proxy)
         case .moveRight: moveSelection(by: 1, proxy: proxy)
@@ -126,9 +128,9 @@ struct CardGrid<Item: Identifiable, Card: View, Header: View, Footer: View>: Vie
         case .openSelected:
             guard let selected = items.first(where: { $0.id == selectedID }) else { return false }
             navigate(openValue(selected))
-        case .toggleWatchLater:
-            guard let selected = items.first(where: { $0.id == selectedID }), let onToggleWatchLater else { return false }
-            onToggleWatchLater(selected)
+        case .toggleWatchLater, .toggleSaved:
+            guard let selected = items.first(where: { $0.id == selectedID }), let onToggle else { return false }
+            onToggle(selected)
         default:
             return false
         }
@@ -291,8 +293,8 @@ private struct ProgressBar: View {
     }
 }
 
-/// A small dark circle for the state icons on a thumbnail.
-private struct ThumbnailBadge: View {
+/// A small dark circle for the state icons on a thumbnail or a podcast artwork.
+struct ThumbnailBadge: View {
     let systemImage: String
 
     var body: some View {

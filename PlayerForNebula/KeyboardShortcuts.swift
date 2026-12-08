@@ -162,6 +162,13 @@ enum ShortcutGroup: String, CaseIterable {
     case lists = "Lists"
 }
 
+/// The kinds of screens that take list keys.
+enum ShortcutScope {
+    case player
+    case videoGrid
+    case podcastGrid
+}
+
 enum ShortcutAction: String, CaseIterable, Codable, Sendable {
     case playPause
     case seekForward5
@@ -181,6 +188,7 @@ enum ShortcutAction: String, CaseIterable, Codable, Sendable {
     case moveRight
     case openSelected
     case toggleWatchLater
+    case toggleSaved
 
     var title: String {
         switch self {
@@ -202,13 +210,25 @@ enum ShortcutAction: String, CaseIterable, Codable, Sendable {
         case .moveRight: "Move Right"
         case .openSelected: "Open the Selected Item"
         case .toggleWatchLater: "Add or Remove from Watch Later"
+        case .toggleSaved: "Add or Remove from Saved Episodes"
         }
     }
 
     var group: ShortcutGroup {
         switch self {
-        case .moveLeft, .moveDown, .moveUp, .moveRight, .openSelected, .toggleWatchLater: .lists
+        case .moveLeft, .moveDown, .moveUp, .moveRight, .openSelected, .toggleWatchLater, .toggleSaved: .lists
         default: .playback
+        }
+    }
+
+    /// The screens that act on the action. Two actions can share a key as long as no screen
+    /// shows both, which is how `s` adds to watch later on videos and saves podcast episodes.
+    var scopes: Set<ShortcutScope> {
+        switch self {
+        case .moveLeft, .moveDown, .moveUp, .moveRight, .openSelected: [.videoGrid, .podcastGrid]
+        case .toggleWatchLater: [.videoGrid]
+        case .toggleSaved: [.podcastGrid]
+        default: [.player]
         }
     }
 
@@ -231,7 +251,8 @@ enum ShortcutAction: String, CaseIterable, Codable, Sendable {
         case .moveUp: KeyChord(key: .named("k"))
         case .moveRight: KeyChord(key: .named("l"))
         case .openSelected: KeyChord(key: .returnKey)
-        case .toggleWatchLater: KeyChord(key: .named("w"))
+        case .toggleWatchLater: KeyChord(key: .named("s"))
+        case .toggleSaved: KeyChord(key: .named("s"))
         }
     }
 }
@@ -269,15 +290,15 @@ final class ShortcutStore {
         bindings[action] ?? action.defaultChord
     }
 
-    /// The action of a group a key press is bound to, if any. The groups don't share screens, so
-    /// `h` can seek back in a player and move the selection in a grid at the same time.
-    func action(for chord: KeyChord, in group: ShortcutGroup) -> ShortcutAction? {
-        ShortcutAction.allCases.first { $0.group == group && self.chord(for: $0) == chord }
+    /// The action a key press is bound to on a screen, if any.
+    func action(for chord: KeyChord, on scope: ShortcutScope) -> ShortcutAction? {
+        ShortcutAction.allCases.first { $0.scopes.contains(scope) && self.chord(for: $0) == chord }
     }
 
     func set(_ chord: KeyChord?, for action: ShortcutAction) {
         if let chord {
-            for (other, binding) in bindings where other.group == action.group && other != action && binding == chord {
+            for (other, binding) in bindings
+            where other != action && other.scopes.isDisjoint(with: action.scopes) == false && binding == chord {
                 bindings.updateValue(nil, forKey: other)
             }
             bindings[action] = chord

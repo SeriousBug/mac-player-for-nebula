@@ -37,7 +37,7 @@ If the app does break, let me know by filing a bug report on Github and I'll try
 - Watch later and watch history
 - Resumes playback where you left off and saves your progress while you watch
 - Keyboard shortcuts for playback and for moving through the lists, remappable in Settings
-- Watch later and watched markers on thumbnails, with a progress bar on half-watched videos
+- Watch later, watched and saved markers, with a progress bar on half-watched videos
 
 ## Requirements
 

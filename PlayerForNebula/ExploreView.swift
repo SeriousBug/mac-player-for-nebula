@@ -185,6 +185,7 @@ private struct ExploreChannelsView: View {
             maxColumns: 6,
             onReachEnd: { Task { await list.loadMore(session: session) } },
             openValue: { ChannelRoute(slug: $0.slug) },
+            scope: .videoGrid,
             card: { ChannelCard(channel: $0) },
             header: { EmptyView() },
             footer: { PagedListFooter(list: list, errorTitle: "Couldn't load channels", emptyMessage: "No channels") }
@@ -228,6 +229,7 @@ private struct ExplorePodcastsView: View {
             maxColumns: 8,
             onReachEnd: { Task { await list.loadMore(session: session) } },
             openValue: { PodcastRoute(slug: $0.slug) },
+            scope: .podcastGrid,
             card: { PodcastCard(podcast: $0) },
             header: { EmptyView() },
             footer: { PagedListFooter(list: list, errorTitle: "Couldn't load podcasts", emptyMessage: "No podcasts") }

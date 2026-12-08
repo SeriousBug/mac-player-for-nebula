@@ -17,6 +17,7 @@ struct FollowedChannelsView: View {
             maxColumns: 6,
             onReachEnd: { Task { await model.loadMore(session: session) } },
             openValue: { ChannelRoute(slug: $0.slug) },
+            scope: .videoGrid,
             card: { channel in
                 // Unfollowed channels stay in the list so an accidental unfollow can be undone.
                 ChannelCard(channel: channel, followFallback: true) {

@@ -34,11 +34,18 @@ struct PodcastEpisodeRow: View {
     let episode: PodcastEpisode
     var showsChannel = true
 
+    @Environment(SavedEpisodesStore.self) private var savedEpisodesStore
+
     var body: some View {
         NavigationLink(value: episode) {
             HStack(alignment: .top, spacing: 12) {
                 PodcastArtwork(image: episode.images.avatar ?? episode.images.channelAvatar, width: 160)
                     .frame(width: 72)
+                    .overlay(alignment: .topLeading) {
+                        if savedEpisodesStore.isSaved(episode.id) == true {
+                            ThumbnailBadge(systemImage: "bookmark.fill")
+                        }
+                    }
                 VStack(alignment: .leading, spacing: 3) {
                     Group {
                         if showsChannel {
@@ -116,6 +123,11 @@ struct PodcastEpisodeGrid<Header: View, Footer: View>: View {
             maxColumns: 4,
             onReachEnd: onReachEnd,
             openValue: { $0 },
+            onToggle: { episode in
+                let saved = savedEpisodesStore.isSaved(episode.id) ?? false
+                Task { await savedEpisodesStore.setSaved(!saved, episodeID: episode.id, session: session) }
+            },
+            scope: .podcastGrid,
             card: { PodcastEpisodeRow(episode: $0, showsChannel: showsChannel) },
             header: { header },
             footer: { footer }

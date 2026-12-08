@@ -60,6 +60,7 @@ struct FollowedPodcastsView: View {
             maxColumns: 8,
             onReachEnd: { Task { await podcasts.loadMore(session: session) } },
             openValue: { PodcastRoute(slug: $0.slug) },
+            scope: .podcastGrid,
             card: { PodcastCard(podcast: $0) },
             header: { EmptyView() },
             footer: {

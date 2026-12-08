@@ -60,7 +60,7 @@ private final class PlaybackKeyState {
             return true
         }
         // Up and down also change the volume, like most video players do.
-        if let action = shortcuts.action(for: chord, in: .playback) ?? Self.volumeAlias(for: chord) {
+        if let action = shortcuts.action(for: chord, on: .player) ?? Self.volumeAlias(for: chord) {
             return perform(action, player: player, video: video)
         }
         return false
