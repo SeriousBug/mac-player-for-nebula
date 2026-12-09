@@ -47,6 +47,7 @@ If the app does break, let me know by filing a bug report on Github and I'll try
 ## Installing
 
 Download `PlayerForNebula.dmg` from the [latest release](https://github.com/SeriousBug/mac-player-for-nebula/releases/latest), open it, and drag Player for Nebula into Applications.
+After that the app keeps itself up to date with [Sparkle](https://sparkle-project.org), from `https://player-for-nebula.bgenc.dev/appcast.xml`.
 
 ## Building
 
@@ -57,6 +58,15 @@ just run
 ```
 
 This generates the Xcode project, builds the app, and launches it. Run `just open` to open the project in Xcode.
+
+## Releasing
+
+1. Bump `MARKETING_VERSION` and `CURRENT_PROJECT_VERSION` in `project.yml`.
+2. Run `just release`. This builds a universal Release build, signs and notarizes `build/PlayerForNebula.dmg`, and adds it to `docs/appcast.xml`.
+3. Upload the DMG to a GitHub release tagged `v<MARKETING_VERSION>` with the asset name `PlayerForNebula.dmg`.
+4. Commit and push `docs/appcast.xml` so GitHub Pages serves it.
+
+Updates are signed with the EdDSA key in `.sparkle/ed_private_key`, which is not in the repository. Keep a backup of it: without that key no release can update an existing install. Point `SPARKLE_ED_KEY` at a different path to sign with another key.
 
 ## License
 
