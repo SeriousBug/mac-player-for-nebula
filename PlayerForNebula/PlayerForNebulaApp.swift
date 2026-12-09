@@ -10,7 +10,7 @@ struct PlayerForNebulaApp: App {
     @State private var savedEpisodesStore = SavedEpisodesStore()
     @State private var shortcutStore = ShortcutStore()
     @State private var keyRouter = KeyRouter()
-    @State private var updateChecker = UpdateChecker()
+    private let updateController = UpdateController()
 
     var body: some Scene {
         WindowGroup {
@@ -24,14 +24,10 @@ struct PlayerForNebulaApp: App {
                 .environment(keyRouter)
                 .environment(exclusivityIcons)
                 .task { await exclusivityIcons.load() }
-                .task { await updateChecker.runAutomaticChecks() }
         }
         .commands {
             CommandGroup(after: .appInfo) {
-                Button(updateChecker.isDownloading ? "Downloading Update…" : "Check for Updates…") {
-                    Task { await updateChecker.check(userInitiated: true) }
-                }
-                .disabled(updateChecker.isChecking)
+                CheckForUpdatesView(updater: updateController.updater)
             }
             CommandGroup(after: .appSettings) {
                 Button("Sign Out") {
@@ -41,7 +37,7 @@ struct PlayerForNebulaApp: App {
             }
         }
         Settings {
-            SettingsView()
+            SettingsView(updater: updateController.updater)
                 .environment(shortcutStore)
         }
     }

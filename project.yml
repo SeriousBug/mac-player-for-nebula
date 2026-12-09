@@ -4,6 +4,10 @@ options:
   deploymentTarget:
     macOS: "26.0"
   createIntermediateGroups: true
+packages:
+  Sparkle:
+    url: https://github.com/sparkle-project/Sparkle
+    exactVersion: 2.10.1
 settings:
   base:
     SWIFT_VERSION: "6.0"
@@ -15,16 +19,33 @@ targets:
     platform: macOS
     sources:
       - PlayerForNebula
+    dependencies:
+      - package: Sparkle
+    info:
+      path: PlayerForNebula/Info.plist
+      properties:
+        CFBundleDisplayName: Player for Nebula
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        LSApplicationCategoryType: public.app-category.entertainment
+        LSMinimumSystemVersion: $(MACOSX_DEPLOYMENT_TARGET)
+        SUFeedURL: https://player-for-nebula.bgenc.dev/appcast.xml
+        SUPublicEDKey: aoAS2gciwgzqtHjnKj1wDNkAmNV97FEEwT02it56tL4=
+        SUEnableAutomaticChecks: true
+        SUScheduledCheckInterval: 86400
+        SUEnableInstallerLauncherService: true
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: dev.bgenc.player-for-nebula
         PRODUCT_NAME: Player for Nebula
-        INFOPLIST_KEY_CFBundleDisplayName: Player for Nebula
-        INFOPLIST_KEY_LSApplicationCategoryType: public.app-category.entertainment
-        GENERATE_INFOPLIST_FILE: YES
         CODE_SIGN_ENTITLEMENTS: PlayerForNebula/PlayerForNebula.entitlements
         CODE_SIGN_STYLE: Manual
         CODE_SIGN_IDENTITY: "-"
         ENABLE_HARDENED_RUNTIME: YES
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
+      configs:
+        # Library validation, part of the hardened runtime, refuses to load Sparkle
+        # into an ad-hoc signed build.
+        Debug:
+          ENABLE_HARDENED_RUNTIME: NO

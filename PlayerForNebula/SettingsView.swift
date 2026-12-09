@@ -1,9 +1,12 @@
+import Sparkle
 import SwiftUI
 
 struct SettingsView: View {
+    let updater: SPUUpdater
+
     var body: some View {
         TabView {
-            GeneralSettingsView()
+            GeneralSettingsView(updater: updater)
                 .tabItem { Label("General", systemImage: "gearshape") }
             ShortcutSettingsView()
                 .tabItem { Label("Shortcuts", systemImage: "keyboard") }
@@ -13,8 +16,8 @@ struct SettingsView: View {
 }
 
 private struct GeneralSettingsView: View {
+    let updater: SPUUpdater
     @AppStorage("startupTab") private var startupTab = LibraryTab.latestVideos
-    @AppStorage(UpdateChecker.automaticChecksKey) private var checkForUpdates = true
 
     var body: some View {
         Form {
@@ -23,7 +26,7 @@ private struct GeneralSettingsView: View {
                     Text(tab.title).tag(tab)
                 }
             }
-            Toggle("Check for updates automatically", isOn: $checkForUpdates)
+            UpdaterSettingsView(updater: updater)
         }
         .formStyle(.grouped)
     }
